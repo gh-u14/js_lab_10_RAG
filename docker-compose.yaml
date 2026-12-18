@@ -1,0 +1,39 @@
+services:
+  app:
+    build: .
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      QDRANT_URL: http://qdrant:6333
+      LLM_MODEL: ${LLM_MODEL:-qwen3:8b}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-recipes}
+      TOP_K: ${TOP_K:-3}
+      MIN_SCORE: ${MIN_SCORE:-0.52}
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"
+    volumes:
+      - ./data/recipes:/app/data/recipes:ro
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.1
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/6333
+          printf 'GET /readyz HTTP/1.0\r\n\r\n' >&3
+          grep -q '^HTTP/1\.[01] 200 ' <&3
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+volumes:
+  qdrant_data:
